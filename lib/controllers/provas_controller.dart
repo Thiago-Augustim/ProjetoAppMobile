@@ -2,14 +2,25 @@ import 'package:flutter/foundation.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import '../models/prova.dart';
+import '../services/notificacao_service.dart';
 import '../services/pocketbase_service.dart';
 
 class ProvasController extends ChangeNotifier {
-  ProvasController({PocketBaseService? service})
-    : _service = service ?? PocketBaseService.instance;
+  ProvasController({
+    PocketBaseService? service,
+    NotificacaoService? notificacoes,
+  }) : _service = service ?? PocketBaseService.instance,
+       _notificacoes = notificacoes;
 
   final PocketBaseService _service;
   PocketBase get _pb => _service.pb;
+
+  // Opcional: sem o serviço as provas funcionam igual, só sem lembretes.
+  final NotificacaoService? _notificacoes;
+
+  void _sincronizarLembretes() {
+    _notificacoes?.sincronizarLembretesProvas(List.of(_provas));
+  }
 
   List<Prova> _provas = [];
   bool _carregando = false;
@@ -27,6 +38,9 @@ class ProvasController extends ChangeNotifier {
 
     if (usuario != null) {
       carregarProvas();
+    } else {
+      // Logout: não lembrar das provas de quem saiu.
+      _sincronizarLembretes();
     }
   }
 
@@ -43,6 +57,7 @@ class ProvasController extends ChangeNotifier {
         sort: 'data',
       );
       _provas = records.map((r) => Prova.fromRecord(r)).toList();
+      _sincronizarLembretes();
     } catch (e) {
       debugPrint('Erro ao carregar provas do PocketBase: $e');
     } finally {
@@ -74,6 +89,7 @@ class ProvasController extends ChangeNotifier {
         if (index != -1) {
           _provas[index] = Prova.fromRecord(record);
           notifyListeners();
+          _sincronizarLembretes();
         }
       } catch (e) {
         debugPrint('Erro ao adicionar prova no PocketBase: $e');
@@ -98,6 +114,7 @@ class ProvasController extends ChangeNotifier {
         if (currentIndex != -1) {
           _provas[currentIndex] = Prova.fromRecord(record);
           notifyListeners();
+          _sincronizarLembretes();
         }
       } catch (e) {
         debugPrint('Erro ao editar prova no PocketBase: $e');
@@ -108,6 +125,7 @@ class ProvasController extends ChangeNotifier {
   Future<void> remover(Prova prova) async {
     _provas.remove(prova);
     notifyListeners();
+    _sincronizarLembretes();
 
     if (prova.id != null) {
       try {
