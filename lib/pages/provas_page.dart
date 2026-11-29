@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/feriados_controller.dart';
 import '../controllers/provas_controller.dart';
 import '../controllers/theme_controller.dart';
 import '../models/prova.dart';
@@ -14,12 +15,14 @@ class ProvasPage extends StatefulWidget {
     required this.provasController,
     required this.authController,
     required this.themeController,
+    this.feriadosController,
     super.key,
   });
 
   final ProvasController provasController;
   final AuthController authController;
   final ThemeController themeController;
+  final FeriadosController? feriadosController;
 
   @override
   State<ProvasPage> createState() => _ProvasPageState();
@@ -30,6 +33,7 @@ class _ProvasPageState extends State<ProvasPage> {
   void initState() {
     super.initState();
     widget.provasController.addListener(_rebuild);
+    widget.feriadosController?.carregar();
   }
 
   @override
@@ -52,7 +56,8 @@ class _ProvasPageState extends State<ProvasPage> {
   Future<void> _adicionarProva() async {
     final prova = await showDialog<Prova>(
       context: context,
-      builder: (_) => const NovaProvaDialog(),
+      builder: (_) =>
+          NovaProvaDialog(feriadosController: widget.feriadosController),
     );
     if (prova != null && mounted) {
       widget.provasController.adicionar(prova);
@@ -62,7 +67,10 @@ class _ProvasPageState extends State<ProvasPage> {
   Future<void> _editarProva(Prova provaAntiga) async {
     final provaEditada = await showDialog<Prova>(
       context: context,
-      builder: (_) => NovaProvaDialog(provaParaEditar: provaAntiga),
+      builder: (_) => NovaProvaDialog(
+        provaParaEditar: provaAntiga,
+        feriadosController: widget.feriadosController,
+      ),
     );
     if (provaEditada != null && mounted) {
       widget.provasController.editar(provaAntiga, provaEditada);

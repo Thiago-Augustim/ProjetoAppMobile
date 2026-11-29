@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/feriados_controller.dart';
 import '../controllers/pomodoro_controller.dart';
 import '../controllers/provas_controller.dart';
 import '../controllers/tarefas_controller.dart';
@@ -19,12 +20,14 @@ class HomePage extends StatefulWidget {
     required this.authController,
     required this.themeController,
     this.pomodoroController,
+    this.feriadosController,
     super.key,
   });
 
   final TarefasController tarefasController;
   final ProvasController provasController;
   final PomodoroController? pomodoroController;
+  final FeriadosController? feriadosController;
   final AuthController authController;
   final ThemeController themeController;
 
@@ -39,6 +42,8 @@ class _HomePageState extends State<HomePage> {
     widget.tarefasController.addListener(_rebuild);
     widget.provasController.addListener(_rebuild);
     widget.pomodoroController?.addListener(_rebuild);
+    widget.feriadosController?.addListener(_rebuild);
+    widget.feriadosController?.carregar();
   }
 
   @override
@@ -56,6 +61,10 @@ class _HomePageState extends State<HomePage> {
       oldWidget.pomodoroController?.removeListener(_rebuild);
       widget.pomodoroController?.addListener(_rebuild);
     }
+    if (oldWidget.feriadosController != widget.feriadosController) {
+      oldWidget.feriadosController?.removeListener(_rebuild);
+      widget.feriadosController?.addListener(_rebuild);
+    }
   }
 
   @override
@@ -63,7 +72,48 @@ class _HomePageState extends State<HomePage> {
     widget.tarefasController.removeListener(_rebuild);
     widget.provasController.removeListener(_rebuild);
     widget.pomodoroController?.removeListener(_rebuild);
+    widget.feriadosController?.removeListener(_rebuild);
     super.dispose();
+  }
+
+  Widget _conteudoProximoFeriado(FeriadosController feriados) {
+    final proximo = feriados.proximo;
+    final String texto;
+    if (feriados.carregando && proximo == null) {
+      texto = 'Carregando...';
+    } else if (proximo == null) {
+      texto = feriados.erro
+          ? 'Não foi possível consultar os feriados'
+          : 'Nenhum feriado encontrado';
+    } else {
+      final hoje = DateTime.now();
+      final dias = proximo.data
+          .difference(DateTime(hoje.year, hoje.month, hoje.day))
+          .inDays;
+      final quando = switch (dias) {
+        0 => 'hoje',
+        1 => 'amanhã',
+        _ => 'em $dias dias',
+      };
+      final data =
+          '${proximo.data.day.toString().padLeft(2, '0')}/'
+          '${proximo.data.month.toString().padLeft(2, '0')}';
+      texto = '${proximo.nome} · $data ($quando)';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.celebration_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(texto, key: const Key('texto_proximo_feriado'))),
+        ],
+      ),
+    );
   }
 
   void _rebuild() => setState(() {});
@@ -235,6 +285,13 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
+          if (widget.feriadosController case final feriados?) ...[
+            const SizedBox(height: 16),
+            _SectionCard(
+              titulo: 'Próximo feriado',
+              child: _conteudoProximoFeriado(feriados),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: const AppBottomNavigationBar(currentIndex: 0),

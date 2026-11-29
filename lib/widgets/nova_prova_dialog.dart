@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/feriados_controller.dart';
 import '../models/prova.dart';
 
 class NovaProvaDialog extends StatefulWidget {
-  const NovaProvaDialog({this.provaParaEditar, super.key});
+  const NovaProvaDialog({
+    this.provaParaEditar,
+    this.feriadosController,
+    super.key,
+  });
 
   /// Quando informada, o diálogo abre preenchido com os dados dela e
   /// passa a funcionar como edição em vez de criação.
   final Prova? provaParaEditar;
+
+  /// Usado para avisar quando a data escolhida cai num feriado.
+  final FeriadosController? feriadosController;
 
   @override
   State<NovaProvaDialog> createState() => _NovaProvaDialogState();
@@ -74,6 +82,11 @@ class _NovaProvaDialogState extends State<NovaProvaDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final data = _data;
+    final feriado = data == null
+        ? null
+        : widget.feriadosController?.feriadoEm(data);
+
     return AlertDialog(
       title: Text(_estaEditando ? 'Editar prova' : 'Nova prova'),
       content: SingleChildScrollView(
@@ -122,6 +135,32 @@ class _NovaProvaDialogState extends State<NovaProvaDialog> {
                 ),
                 onTap: _selecionarData,
               ),
+              if (feriado != null)
+                Container(
+                  key: const Key('aviso_feriado_prova'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.orange.shade800,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Essa data é feriado: ${feriado.nome}',
+                          style: TextStyle(color: Colors.orange.shade900),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
