@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'controllers/auth_controller.dart';
+import 'controllers/feriados_controller.dart';
 import 'controllers/pomodoro_controller.dart';
 import 'controllers/provas_controller.dart';
 import 'controllers/tarefas_controller.dart';
@@ -14,6 +15,7 @@ import 'pages/login_page.dart';
 import 'pages/promodoro_page.dart';
 import 'pages/provas_page.dart';
 import 'pages/tarefas_page.dart';
+import 'services/notificacao_service.dart';
 import 'services/pocketbase_service.dart';
 
 void main() {
@@ -23,15 +25,18 @@ void main() {
 class StudyApp extends StatefulWidget {
   const StudyApp({
     this.service,
+    this.notificacaoService,
     this.authController,
     this.themeController,
     this.criarTarefasController,
     this.criarProvasController,
     this.criarPomodoroController,
+    this.criarFeriadosController,
     super.key,
   });
 
   final PocketBaseService? service;
+  final NotificacaoService? notificacaoService;
   final AuthController? authController;
   final ThemeController? themeController;
   final TarefasController Function(PocketBaseService service)?
@@ -39,6 +44,7 @@ class StudyApp extends StatefulWidget {
   final ProvasController Function(PocketBaseService service)?
   criarProvasController;
   final PomodoroController Function()? criarPomodoroController;
+  final FeriadosController Function()? criarFeriadosController;
 
   @override
   State<StudyApp> createState() => _StudyAppState();
@@ -48,6 +54,9 @@ class _StudyAppState extends State<StudyApp> {
   // PocketBaseService injetado explicitamente nos controllers que precisam
   // dele, em vez de cada um ir buscar o singleton por conta própria.
   late final _pocketBaseService = widget.service ?? PocketBaseService.instance;
+  // Mesmo serviço de notificações compartilhado por Pomodoro e Provas.
+  late final _notificacaoService =
+      widget.notificacaoService ?? NotificacaoService();
   late final _themeController = widget.themeController ?? ThemeController();
   late final _authController =
       widget.authController ?? AuthController(service: _pocketBaseService);
@@ -57,6 +66,8 @@ class _StudyAppState extends State<StudyApp> {
   TarefasController? _tarefasController;
   ProvasController? _provasController;
   PomodoroController? _pomodoroController;
+  // Feriados não dependem do usuário, então sobrevivem ao logout.
+  FeriadosController? _feriadosController;
 
   @override
   void initState() {
@@ -86,7 +97,10 @@ class _StudyAppState extends State<StudyApp> {
     if (controller == null) {
       controller =
           widget.criarProvasController?.call(_pocketBaseService) ??
-          ProvasController(service: _pocketBaseService);
+          ProvasController(
+            service: _pocketBaseService,
+            notificacoes: _notificacaoService,
+          );
       final usuario = _authController.usuarioLogado;
       if (usuario != null) {
         controller.trocarUsuario(usuario);
@@ -98,7 +112,13 @@ class _StudyAppState extends State<StudyApp> {
 
   PomodoroController _obterPomodoroController() {
     return _pomodoroController ??=
-        (widget.criarPomodoroController?.call() ?? PomodoroController());
+        (widget.criarPomodoroController?.call() ??
+            PomodoroController(notificacoes: _notificacaoService));
+  }
+
+  FeriadosController _obterFeriadosController() {
+    return _feriadosController ??=
+        (widget.criarFeriadosController?.call() ?? FeriadosController());
   }
 
   void _descartarDados(String usuario) {
@@ -151,6 +171,7 @@ class _StudyAppState extends State<StudyApp> {
     _pomodoroController?.dispose();
     _tarefasController?.dispose();
     _provasController?.dispose();
+    _feriadosController?.dispose();
     super.dispose();
   }
 
@@ -168,12 +189,14 @@ class _StudyAppState extends State<StudyApp> {
         final tarefasController = _obterTarefasController();
         final provasController = _obterProvasController();
         final pomodoroController = _pomodoroController;
+        final feriadosController = _obterFeriadosController();
         return MaterialPageRoute<dynamic>(
           settings: settings,
           builder: (_) => HomePage(
             tarefasController: tarefasController,
             provasController: provasController,
             pomodoroController: pomodoroController,
+            feriadosController: feriadosController,
             authController: _authController,
             themeController: _themeController,
           ),
@@ -200,10 +223,12 @@ class _StudyAppState extends State<StudyApp> {
         );
       case AppRoutes.provas:
         final provasController = _obterProvasController();
+        final feriadosController = _obterFeriadosController();
         return MaterialPageRoute<dynamic>(
           settings: settings,
           builder: (_) => ProvasPage(
             provasController: provasController,
+            feriadosController: feriadosController,
             authController: _authController,
             themeController: _themeController,
           ),
