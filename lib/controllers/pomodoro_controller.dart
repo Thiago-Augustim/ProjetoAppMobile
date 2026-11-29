@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/pomodoro_mode.dart';
+import '../services/notificacao_service.dart';
 
 class PomodoroCompletion {
   const PomodoroCompletion(this.modoCompletado);
@@ -11,7 +12,13 @@ class PomodoroCompletion {
 }
 
 class PomodoroController extends ChangeNotifier {
+  PomodoroController({NotificacaoService? notificacoes})
+    : _notificacoes = notificacoes;
+
   static const int ciclosPorSessao = 4;
+
+  // Opcional: sem o serviço o timer funciona igual, só não notifica.
+  final NotificacaoService? _notificacoes;
 
   PomodoroMode _modoAtual = PomodoroMode.foco;
   late int _segundosRestantes = _modoAtual.duracaoSegundos;
@@ -36,6 +43,12 @@ class PomodoroController extends ChangeNotifier {
     _estaExecutando = true;
     notifyListeners();
 
+    // Agendada no sistema para tocar mesmo com o app em segundo plano.
+    _notificacoes?.agendarFimPomodoro(
+      _modoAtual,
+      Duration(seconds: _segundosRestantes),
+    );
+
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_segundosRestantes > 0) {
         _segundosRestantes--;
@@ -56,6 +69,7 @@ class PomodoroController extends ChangeNotifier {
 
   void pausar() {
     _timer?.cancel();
+    _notificacoes?.cancelarFimPomodoro();
     _estaExecutando = false;
     notifyListeners();
   }
@@ -68,6 +82,7 @@ class PomodoroController extends ChangeNotifier {
 
   void resetarSessao() {
     _timer?.cancel();
+    _notificacoes?.cancelarFimPomodoro();
     _estaExecutando = false;
     _modoAtual = PomodoroMode.foco;
     _segundosRestantes = _modoAtual.duracaoSegundos;
@@ -92,6 +107,7 @@ class PomodoroController extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    _notificacoes?.cancelarFimPomodoro();
     super.dispose();
   }
 }
